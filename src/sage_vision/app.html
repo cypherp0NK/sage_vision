@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage Vision</title>
+<style>
+  :root {
+    --page: #f4f5f1; --card: #ffffff; --ink: #1c2420; --soft: #55605a; --line: #d5dad4;
+    --main: #1f5b46; --on-main: #ffffff; --good: #1f6b46; --bad: #a3341f; --wash: #e6ede8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #151a18; --card: #1e2522; --ink: #eef2ef; --soft: #a9b5ae; --line: #36403b;
+      --main: #8fd0b3; --on-main: #10201a; --good: #8fd0b3; --bad: #f2a08d; --wash: #26302c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1160px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  h3 { font-size: 1rem; margin: 20px 0 6px; }
+  p { margin: 4px 0 0; }
+  .soft { color: var(--soft); }
+  .columns { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+             margin-top: 24px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+  .drop { display: grid; place-content: center; text-align: center; min-height: 230px; padding: 20px;
+          border: 2px dashed var(--line); border-radius: 8px; cursor: pointer; }
+  .drop.over, .drop:hover { border-color: var(--main); background: var(--wash); }
+  .stage { position: relative; line-height: 0; touch-action: none; cursor: crosshair; user-select: none;
+           width: fit-content; max-width: 100%; margin: 0 auto; }
+  .stage img { max-width: 100%; max-height: 70vh; border-radius: 4px; }
+  .mark { position: absolute; border: 3px solid #fff; outline: 2px solid #111; pointer-events: none; }
+  .textline { position: absolute; border: 2px solid #c2371b; background: #c2371b22; pointer-events: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-top: 12px; }
+  button, select { font: inherit; padding: 9px 14px; border-radius: 7px; border: 1px solid var(--line);
+                   background: var(--card); color: var(--ink); min-height: 42px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--main); color: var(--on-main); border-color: var(--main); font-weight: 600; }
+  button[aria-pressed="true"] { background: var(--wash); border-color: var(--main); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+  label { display: grid; gap: 3px; font-size: .9rem; color: var(--soft); }
+  dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 16px 0 0; }
+  dt { color: var(--soft); } dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  ul { margin: 0; padding-left: 20px; } li { margin: 6px 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); }
+  td { font-variant-numeric: tabular-nums; }
+  .error { color: var(--bad); font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sage Vision</h1>
+  <p class="soft">See where people are likely to look first, and whether everyone can read it.</p>
+
+  <div class="columns" id="designs"></div>
+
+  <div class="row">
+    <label>Type of design
+      <select id="kind">
+        <option value="">Any</option><option value="poster">Poster</option>
+        <option value="web">Web page</option><option value="desktop">Desktop app</option>
+        <option value="mobile">Phone app</option>
+      </select>
+    </label>
+    <label>Screen sharpness
+      <select id="ratio">
+        <option value="1">Normal (1x)</option><option value="2">Sharp (2x)</option>
+        <option value="3">Phone (3x)</option>
+      </select>
+    </label>
+    <button class="primary" id="go" disabled>Check design</button>
+    <span id="status" role="status" class="soft"></span>
+  </div>
+
+  <section class="card" id="comparison" style="margin-top:24px" hidden>
+    <h2>A compared with B</h2>
+    <div class="scroll"><table><thead><tr><th>Measure</th><th>A</th><th>B</th><th>Better</th></tr></thead><tbody></tbody></table></div>
+    <p class="soft">These are predictions about attention and readability. They cannot tell you which version sells more.</p>
+  </section>
+</main>
+
+<template id="design">
+  <section class="card">
+    <h2></h2>
+    <label class="drop">
+      <span><strong>Choose a picture</strong> or drop it here</span>
+      <input type="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px">
+    </label>
+    <div class="editor" hidden>
+      <div class="stage"><img alt="Your design" draggable="false"></div>
+      <p class="soft hint">Drag over your main button or message to mark it.</p>
+      <div class="row views" hidden></div>
+      <div class="row"><button class="unmark" hidden>Clear mark</button><button class="replace">Change picture</button></div>
+    </div>
+    <div class="results" hidden><dl></dl><h3>Suggestions</h3><ul></ul></div>
+  </section>
+</template>
+
+<script>
+const VIEWS = [["original", "Original"], ["heatmap", "Where eyes go"], ["text", "Hard-to-read text"],
+  ["protanopia", "Red-blind"], ["deuteranopia", "Green-blind"], ["tritanopia", "Blue-blind"]];
+const $ = (s, root = document) => root.querySelector(s);
+const percent = v => (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
+const slots = ["Design A", "Design B (optional)"].map(makeSlot);
+
+function makeSlot(title) {
+  const el = $("#design").content.cloneNode(true).firstElementChild;
+  $("#designs").append(el);
+  $("h2", el).textContent = title;
+  const slot = { el, image: null, box: null, result: null };
+  const input = $("input", el), drop = $(".drop", el), stage = $(".stage", el), img = $(".stage img", el);
+
+  input.onchange = () => { load(slot, input.files[0]); input.value = ""; };
+  $(".replace", el).onclick = () => input.click();
+  $(".unmark", el).onclick = () => { slot.box = null; clearResult(slot); drawMark(slot); };
+  for (const target of [drop, stage]) {
+    target.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+    target.ondragleave = () => drop.classList.remove("over");
+    target.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); load(slot, e.dataTransfer.files[0]); };
+  }
+
+  let start = null;
+  const at = e => {
+    const r = img.getBoundingClientRect(), hold = v => Math.min(1, Math.max(0, v));
+    return [hold((e.clientX - r.left) / r.width), hold((e.clientY - r.top) / r.height)];
+  };
+  stage.onpointerdown = e => { start = at(e); stage.setPointerCapture(e.pointerId); };
+  stage.onpointermove = e => {
+    if (!start) return;
+    const [x, y] = at(e);
+    const box = [Math.min(x, start[0]), Math.min(y, start[1]), Math.abs(x - start[0]), Math.abs(y - start[1])];
+    if (box[2] < 0.01 || box[3] < 0.01) return;
+    if (slot.result) clearResult(slot);
+    slot.box = box;
+    drawMark(slot);
+  };
+  stage.onpointerup = stage.onpointercancel = () => { start = null; };
+  return slot;
+}
+
+function load(slot, file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const probe = new Image();
+    probe.onerror = () => say("That file could not be read as a picture.", true);
+    probe.onload = () => {
+      slot.image = reader.result; slot.box = null; clearResult(slot);
+      $(".drop", slot.el).hidden = true; $(".editor", slot.el).hidden = false;
+      drawMark(slot); say("");
+      $("#go").disabled = !slots[0].image;
+      $("#go").textContent = slots[1].image ? "Compare designs" : "Check design";
+    };
+    probe.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearResult(slot) {
+  slot.result = null;
+  $(".results", slot.el).hidden = $(".views", slot.el).hidden = true;
+  $("#comparison").hidden = true;
+  show(slot, "original");
+}
+
+function place(node, box) {
+  ["left", "top", "width", "height"].forEach((side, i) => node.style[side] = box[i] * 100 + "%");
+}
+
+function drawMark(slot) {
+  $(".mark", slot.el)?.remove();
+  $(".unmark", slot.el).hidden = !slot.box;
+  if (!slot.box) return;
+  const mark = document.createElement("div");
+  mark.className = "mark"; place(mark, slot.box);
+  $(".stage", slot.el).append(mark);
+}
+
+function show(slot, view) {
+  $(".stage img", slot.el).src = slot.result?.pictures[view] ?? slot.image;
+  slot.el.querySelectorAll(".textline").forEach(n => n.remove());
+  if (view === "text") for (const line of slot.result.lines.filter(l => !l.passes)) {
+    const node = document.createElement("div");
+    node.className = "textline"; place(node, line.box);
+    $(".stage", slot.el).append(node);
+  }
+  slot.el.querySelectorAll(".views button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === view));
+}
+
+function render(slot) {
+  const r = slot.result, views = $(".views", slot.el);
+  views.replaceChildren(...VIEWS.map(([id, name]) => {
+    const b = document.createElement("button");
+    b.dataset.view = id; b.textContent = name; b.onclick = () => show(slot, id);
+    return b;
+  }));
+  const rows = [];
+  if (r.focus) rows.push(["Attention on your marked element", percent(r.focus.attention)],
+                         ["Pull for its size (1x = average)", r.focus.pull.toFixed(1) + "x"]);
+  const readable = r.lines.filter(l => l.passes).length;
+  rows.push(["Text lines with enough contrast", r.lines.length ? `${readable} of ${r.lines.length}` : "No text found"],
+            ["Busier than", `${r.clutter}% of similar designs`]);
+  $("dl", slot.el).replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v; return [dt, dd];
+  }));
+  $(".results ul", slot.el).replaceChildren(...r.suggestions.map(t => {
+    const li = document.createElement("li"); li.textContent = t; return li;
+  }));
+  views.hidden = $(".results", slot.el).hidden = false;
+  show(slot, "heatmap");
+}
+
+function say(text, bad = false) {
+  $("#status").textContent = text;
+  $("#status").className = bad ? "error" : "soft";
+}
+
+$("#go").onclick = async () => {
+  const used = slots.filter(s => s.image);
+  $("#go").disabled = true; say("Checking…");
+  try {
+    const response = await fetch("/analyse", { method: "POST", body: JSON.stringify({
+      designs: used.map(s => ({ image: s.image, box: s.box })),
+      kind: $("#kind").value, pixel_ratio: Number($("#ratio").value) }) });
+    const reply = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(reply.error ?? "That did not work. Try a smaller picture.");
+    used.forEach((s, i) => { s.result = reply.designs[i]; render(s); });
+    $("#comparison").hidden = !reply.comparison;
+    $("#comparison tbody").replaceChildren(...(reply.comparison ?? []).map(row => {
+      const tr = document.createElement("tr");
+      for (const text of [row.measure, row.a, row.b, row.better === "tie" ? "About equal" : row.better]) {
+        const td = document.createElement("td"); td.textContent = text; tr.append(td);
+      }
+      return tr;
+    }));
+    say("");
+  } catch (error) {
+    say(error instanceof TypeError ? "The app is not running. Start it again and retry." : error.message, true);
+  }
+  $("#go").disabled = false;
+};
+</script>
+</body>
+</html>
